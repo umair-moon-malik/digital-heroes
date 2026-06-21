@@ -1,36 +1,112 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# PortfolioMaker
 
-## Getting Started
+A multi-tenant portfolio builder. Fill out a form, get a live portfolio page at `/your-name` — no signup, no password. Just a private edit link that only you have.
 
-First, run the development server:
+**Live demo:** [portfoliobuilder.umairmalik.space]
+
+---
+
+## How it works
+
+1. Fill out the form at `/create` — name, bio, skills, projects, social links, pick a theme
+2. Get back a public portfolio URL (`/your-slug`) and a private edit link (`/edit/your-token`)
+3. Save the edit link — it's the only way to update your portfolio later, there's no login to recover it
+
+No accounts, no auth system, no password resets. Just a token-based edit link, the same pattern things like Linktree's free tier and Carrd used before they bolted on full accounts.
+
+## Features
+
+- Public portfolio pages with two dark-mode themes (Minimal / Bold)
+- Token-based editing — no auth, no database of user credentials to worry about
+- Live slug availability check while typing
+- Server-side validation on every field (length limits, URL sanitization on all link inputs)
+- Reserved-slug protection so portfolios can't collide with app routes (`/create`, `/edit`, `/api`, etc.)
+- Basic IP-based rate limiting on portfolio creation to stop scripted spam
+- Smooth scroll/entrance animations throughout (Framer Motion)
+
+## Tech stack
+
+| | |
+|---|---|
+| Framework | Next.js 16 (App Router) |
+| UI | React 19, Tailwind CSS v4 |
+| Animation | Framer Motion |
+| Database | MongoDB Atlas (free tier) |
+| Deployment | Vercel (Hobby plan) |
+
+## Getting started
+
+### Prerequisites
+- Node.js 18+
+- A free [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register) cluster
+
+### Setup
+
+```bash
+git clone https://github.com/umair-moon-malik/digital-heroes.git
+cd digital-heroes
+npm install
+```
+
+Copy the example env file and fill in your own MongoDB connection string:
+
+```bash
+cp .env.example .env.local
+```
+
+Run the dev server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Project structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+├── app/
+│   ├── page.js                    # landing page
+│   ├── create/page.js             # portfolio creation form
+│   ├── [slug]/page.js             # public portfolio page
+│   ├── edit/[token]/page.js       # private edit page
+│   └── api/
+│       ├── portfolio/route.js             # POST — create portfolio
+│       ├── portfolio/[slug]/route.js      # GET — public portfolio data
+│       ├── portfolio/edit/[token]/route.js # GET/PUT — edit portfolio
+│       └── check-slug/route.js            # GET — slug availability
+├── lib/
+│   ├── mongodb.js          # DB connection (singleton, serverless-safe)
+│   ├── slugify.js          # name → URL-safe slug
+│   ├── reserved-slugs.js   # blocklist (create, edit, api, ...)
+│   ├── validate.js         # server-side field validation
+│   └── rate-limit.js       # IP-based rate limiting
+└── components/
+    ├── ui/                 # Button, Input, TagInput
+    └── portfolio/          # MinimalTheme, BoldTheme
+```
 
-## Learn More
+## Data model
 
-To learn more about Next.js, take a look at the following resources:
+```js
+{
+  slug: String,        // unique, URL-safe
+  editToken: String,   // UUID v4, never exposed on public routes
+  name: String,
+  title: String,
+  bio: String,
+  skills: [String],
+  projects: [{ title, description, link }],
+  links: { github, twitter, linkedin, website, email },
+  theme: 'minimal' | 'bold',
+  createdAt: Date,
+  updatedAt: Date,
+}
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Known limitations
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Rate limiting is in-memory and resets on cold starts/redeploys — fine for low-traffic/demo use, would need Vercel KV or Upstash Redis for real production traffic
+- No image uploads (avatars/project screenshots) — all content is text-based for now
+- Edit tokens aren't expirable or revocable once issued
